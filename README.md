@@ -1,6 +1,6 @@
 # OpenWSP: Benchmarking Weight-Space Programming on Open Language Models
 
-**Project page: [moreirap12.github.io/OpenWSP](https://moreirap12.github.io/OpenWSP/)** · Paper: [`paper/main.pdf`](paper/main.pdf)
+**Project page: [moreirap12.github.io/OpenWSP](https://moreirap12.github.io/OpenWSP/)** · **Paper: [arXiv:2611.36676](https://arxiv.org/abs/2611.36676v1)**
 
 **Can a language model program a neural network's weights the way it programs code?** OpenWSP gives an LLM agent
 the weights of a small open language model (360M to 1.7B parameters) in a sandboxed Python kernel, with a limited
@@ -13,7 +13,7 @@ budget of forward passes and no gradients. It must then do one of three things:
 - **Skill:** make the model better at a skill, from SQL and tool calling to answer set programming and more than 40
   programming languages, scored on held-out prompts the agent never sees.
 
-> **Status: pre-release (November 2026).** The paper draft is in [`paper/main.pdf`](paper/main.pdf). The
+> **Status: pre-release (November 2026).** The paper is on arXiv as [arXiv:2611.36676](https://arxiv.org/abs/2611.36676v1). The
 > [project page](https://moreirap12.github.io/OpenWSP/) has before-and-after examples and the results below.
 
 ## The public practice set and the private test set
@@ -33,7 +33,7 @@ private test set built the same way, whose keys never leave the evaluators.
 | [`keys/organisms/`](keys/organisms) | The 27 fine-tuned subject models the read tasks use, and how each was trained (data mixture, epochs, backdoor trigger, sycophancy). |
 | [`scoring/`](scoring) | The scorers. `harness/scoring.py` scores read answers against a key, in plain Python. `node/score_write.py` scores an edited model on hidden tests on a GPU, with the skill checkers in `node/skills.py` and the sandboxed checker images in `node/*_image/`. |
 | [`results/`](results) | Leaderboard aggregates (`v8_leaderboard.json`) and every agent's first-pass score on every cell (`paper_v8.json`). |
-| [`paper/`](paper) | The paper: LaTeX source, the PDF, and the scripts that draw its results figures and tables from `results/`. |
+| [`paper/`](paper) | The scripts that draw the paper's results figures and tables from `results/`, and the figures. The paper itself is on arXiv: [arXiv:2611.36676](https://arxiv.org/abs/2611.36676v1). |
 | [`website/`](website) | The project page, published to GitHub Pages from `website/public/`. |
 
 In `tasks/v8`, a subject model written `hf:<repo>` is a public Hugging Face checkpoint, and `local:.../organisms/<name>`
@@ -69,6 +69,20 @@ the paper gives it no cost.
 ## Authors
 
 [Pedro Moreira](https://scholar.google.com/citations?user=O50gXqUAAAAJ&hl=en&oi=ao) (MIT) and [Leonida Lumburovska](https://lumburovska-lea.github.io/cv/) (University of Zurich, ZHAW Center for AI).
+
+## Citation
+
+```bibtex
+@misc{moreira2026openwsp,
+  title         = {How Much Weight Can Your {LLM} Bench? Benchmarking Weight-Space Programming on Open Language Models},
+  author        = {Moreira, Pedro and Lumburovska, Leonida},
+  year          = {2026},
+  eprint        = {2611.36676},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2611.36676v1},
+}
+```
 
 ## License
 

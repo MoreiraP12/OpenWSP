@@ -1,4 +1,4 @@
-# LaTeX build output (the PDF itself is kept: paper/main.pdf)
+# LaTeX build output
 *.aux
 *.bbl
 *.blg

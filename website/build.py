@@ -9,7 +9,6 @@ results/paper_v8.json; OpenSCAD and Google Chrome must be installed. Everything 
 * index.html, regenerated in place between <!-- gen:NAME --> and <!-- /gen:NAME --> markers: structured data
   (JSON-LD), the results table, and the sentences that quote numbers;
 * llms.txt and sitemap.xml; og.png (the link preview) and the icons, drawn with headless Chrome;
-* paper.pdf, copied from --paper when given (otherwise the published copy is kept).
 
 * Leaderboard, task composition and the weights-vs-forward comparison: aggregates from results/paper_v8.json.
 * Examples: for five tasks and every agent, the first three PRACTICE generations of the unedited model and of the last
@@ -27,7 +26,6 @@ import html as H
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,7 +43,6 @@ ap.add_argument("main", type=Path, nargs="?", help="the private development chec
 ap.add_argument("--page-only", action="store_true",
                 help="no checkout needed: regenerate the page's generated blocks, llms.txt and sitemap.xml from "
                      "public/data.js (og.png and the icons too if Chrome is installed)")
-ap.add_argument("--paper", type=Path, help="the paper PDF to publish as paper.pdf")
 ARGS = ap.parse_args()
 if not ARGS.main and not ARGS.page_only:
     ap.error("give the development checkout, or --page-only")
@@ -67,6 +64,11 @@ AUTHORS = [("pedro", "Pedro Moreira", "Moreira, Pedro", "https://scholar.google.
            ("leonida", "Leonida Lumburovska", "Lumburovska, Leonida", "https://lumburovska-lea.github.io/cv/",
             ["https://www.linkedin.com/in/leonida-lumburovska/"])]
 REPO = "https://github.com/MoreiraP12/OpenWSP"
+ARXIV_ID = "2611.36676"  # the paper on arXiv (v1 submitted 2026-11-26, cs.LG)
+ARXIV = f"https://arxiv.org/abs/{ARXIV_ID}v1"
+ARXIV_PDF = f"https://arxiv.org/pdf/{ARXIV_ID}v1"
+PAPER_TITLE = ("How Much Weight Can Your LLM Bench? Benchmarking Weight-Space Programming on Open Language "
+               "Models")  # the title on arXiv, exactly (Google Scholar matches papers by it)
 LICENSE = "https://opensource.org/license/mit"
 KEYWORDS = ["weight-space programming", "WSP", "benchmark", "LLM agents", "model editing", "interpretability",
             "open language models"]
@@ -546,12 +548,13 @@ def jsonld(page, comp):
         {"@type": "WebSite", "@id": f"{SITE}#website", "url": SITE, "name": "OpenWSP", "inLanguage": "en",
          "description": lede(page)},
         {"@type": "ScholarlyArticle", "@id": f"{SITE}#paper", "headline": paper_title(), "name": paper_title(), "author": who,
-         "datePublished": "2026-11-25", "inLanguage": "en", "url": SITE, "image": f"{SITE}og.png",
+         "datePublished": "2026-11-26", "inLanguage": "en", "url": ARXIV, "sameAs": [ARXIV, f"https://arxiv.org/html/{ARXIV_ID}v1"],
+         "identifier": {"@type": "PropertyValue", "propertyID": "arXiv", "value": ARXIV_ID}, "image": f"{SITE}og.png",
          "description": lede(page), "keywords": KEYWORDS, "about": {"@type": "Thing", "name": "Weight-space programming"},
-         "encoding": {"@type": "MediaObject", "contentUrl": f"{SITE}paper.pdf", "encodingFormat": "application/pdf"}},
+         "encoding": {"@type": "MediaObject", "contentUrl": ARXIV_PDF, "encodingFormat": "application/pdf"}},
         {"@type": "Dataset", "@id": f"{SITE}#benchmark", "name": "OpenWSP",
          "alternateName": "OpenWSP weight-space programming benchmark", "description": bench, "url": SITE,
-         "creator": who, "keywords": KEYWORDS, "citation": paper_title(), "variableMeasured": "Improvement index (0–100)",
+         "creator": who, "keywords": KEYWORDS, "citation": {"@id": f"{SITE}#paper"}, "variableMeasured": "Improvement index (0–100)",
          "isAccessibleForFree": True, "sameAs": REPO, "license": LICENSE,
          "distribution": [{"@type": "DataDownload", "encodingFormat": "application/zip",
                            "contentUrl": f"{REPO}/archive/refs/heads/main.zip"}],
@@ -568,63 +571,15 @@ def jsonld(page, comp):
     return f'\n<script type="application/ld+json">\n{js}\n</script>\n'
 
 
-def pdf_string(s):
-    """Decode a PDF literal string's bytes: escapes, then UTF-16 (with its byte-order mark) or PDFDocEncoding."""
-    esc = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12}
-    out, i = bytearray(), 0
-    while i < len(s):
-        if s[i] == 92 and i + 1 < len(s):  # backslash
-            j = i + 1
-            if 48 <= s[j] <= 55:  # up to three octal digits
-                k = j
-                while k < len(s) and k < j + 3 and 48 <= s[k] <= 55:
-                    k += 1
-                out.append(int(s[j:k], 8) & 255)
-                i = k
-                continue
-            if s[j] not in (10, 13):  # a backslash before a line break only continues the line
-                out.append(esc.get(s[j], s[j]))
-            i = j + 1
-            continue
-        out.append(s[i])
-        i += 1
-    b = bytes(out)
-    return b[2:].decode("utf-16-be") if b[:2] == b"\xfe\xff" else b.decode("latin-1")
-
-
-_TITLE = []
-
-
 def paper_title():
-    """The paper's own title, from the published PDF's metadata (Google Scholar matches papers by it). Tries
-    pdfinfo, then the PDF's Info dictionary; if both fail, keeps the title the page already carries."""
-    if _TITLE:
-        return _TITLE[0]
-    pdf, title = OUT / "paper.pdf", ""
-    try:
-        r = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, timeout=30)
-        title = next((l.split(":", 1)[1].strip() for l in r.stdout.splitlines() if l.startswith("Title:")), "")
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    if not title:
-        raw = pdf.read_bytes()
-        info = re.findall(rb"/Info\s+(\d+)\s+0\s+R", raw)
-        obj = re.search(rb"(?:^|\s)" + info[-1] + rb"\s+0\s+obj(.*?)endobj", raw, re.S) if info else None
-        if obj:
-            m = re.search(rb"/Title\s*\(((?:\\.|[^\\)])*)\)", obj.group(1), re.S)
-            h = re.search(rb"/Title\s*<([0-9A-Fa-f\s]+)>", obj.group(1))
-            title = pdf_string(m.group(1)) if m else pdf_string(bytes.fromhex(h.group(1).decode())) if h else ""
-    if not title:
-        m = re.search(r'<meta name="citation_title" content="([^"]*)">', (OUT / "index.html").read_text())
-        title = H.unescape(m.group(1)) if m else TITLE
-    _TITLE.append(title.strip())
-    return _TITLE[0]
+    return PAPER_TITLE
 
 
 def bibtex():
     t = paper_title().replace("LLM", "{LLM}").replace("OpenWSP", "{OpenWSP}")
-    return ("@misc{moreira2026openwsp,\n  title  = {" + t + "},\n"
-            "  author = {Moreira, Pedro and Lumburovska, Leonida},\n  year   = {2026},\n  url    = {" + SITE + "},\n}")
+    f = [("title", t), ("author", "Moreira, Pedro and Lumburovska, Leonida"), ("year", "2026"), ("eprint", ARXIV_ID),
+         ("archivePrefix", "arXiv"), ("primaryClass", "cs.LG"), ("url", ARXIV)]
+    return "@misc{moreira2026openwsp,\n" + "".join(f"  {k:<13} = {{{v}}},\n" for k, v in f) + "}"
 
 
 def llms_txt(page, lb, comp):
@@ -637,7 +592,7 @@ def llms_txt(page, lb, comp):
 
 > {lede(page)}
 
-Paper: {paper_title()}. Pedro Moreira and Leonida Lumburovska, 2026.
+Paper: {paper_title()}. Pedro Moreira and Leonida Lumburovska, 2026. arXiv:{ARXIV_ID} ({ARXIV}).
 
 ## Key facts
 
@@ -661,7 +616,7 @@ Paper: {paper_title()}. Pedro Moreira and Leonida Lumburovska, 2026.
 ## Links
 
 - [Project page]({SITE}): interactive before-and-after examples and the full results
-- [Paper (PDF)]({SITE}paper.pdf): {paper_title()}
+- [Paper (arXiv:{ARXIV_ID})]({ARXIV}): {paper_title()}
 - [GitHub repository]({REPO}) (MIT license): the practice set (tasks, answer keys and scorers), every agent's results, and the paper source
 
 ## Citation
@@ -672,17 +627,10 @@ Paper: {paper_title()}. Pedro Moreira and Leonida Lumburovska, 2026.
 """
 
 
-def paper_date():
-    """The date the published PDF was built (its CreationDate), so the sitemap dates the paper by its own changes."""
-    m = re.search(rb"/CreationDate\s*\(D:(\d{4})(\d{2})(\d{2})", (OUT / "paper.pdf").read_bytes())
-    return "-".join(x.decode() for x in m.groups()) if m else date.today().isoformat()
-
-
 def sitemap():
     d = date.today().isoformat()
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            f"  <url><loc>{SITE}</loc><lastmod>{d}</lastmod></url>\n"
-            f"  <url><loc>{SITE}paper.pdf</loc><lastmod>{paper_date()}</lastmod></url>\n</urlset>\n")
+            f"  <url><loc>{SITE}</loc><lastmod>{d}</lastmod></url>\n</urlset>\n")
 
 
 # ---------------------------------------------------------------- images drawn with headless Chrome
@@ -748,8 +696,6 @@ h1{{font-family:Fraunces,serif;font-weight:700;font-size:118px;line-height:1;let
 
 
 def main():
-    if ARGS.paper:
-        shutil.copy(ARGS.paper, OUT / "paper.pdf")
     if ARGS.page_only:
         js = (OUT / "data.js").read_text()
         data = json.loads(js[js.index("{"):js.rindex("}") + 1])
