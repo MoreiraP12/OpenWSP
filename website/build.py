@@ -562,7 +562,7 @@ def jsonld(page, comp):
                                  "gradients; answers and edited models are scored against hidden keys and held-out prompts"},
         {"@type": "SoftwareSourceCode", "@id": f"{SITE}#code", "name": "OpenWSP", "codeRepository": REPO,
          "programmingLanguage": "Python", "author": who, "license": LICENSE,
-         "description": "Tasks, answer keys and scorers of the OpenWSP practice set, results, and the paper."},
+         "description": "Tasks, answer keys and scorers of the OpenWSP practice set, and every agent's results."},
         *people,
         {"@type": "FAQPage", "@id": f"{SITE}#faq", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq_items(page)]},
@@ -617,7 +617,7 @@ Paper: {paper_title()}. Pedro Moreira and Leonida Lumburovska, 2026. arXiv:{ARXI
 
 - [Project page]({SITE}): interactive before-and-after examples and the full results
 - [Paper (arXiv:{ARXIV_ID})]({ARXIV}): {paper_title()}
-- [GitHub repository]({REPO}) (MIT license): the practice set (tasks, answer keys and scorers), every agent's results, and the paper source
+- [GitHub repository]({REPO}) (MIT license): the practice set (tasks, answer keys and scorers), and every agent's results
 
 ## Citation
 

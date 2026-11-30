@@ -55,7 +55,7 @@ To our knowledge, OpenWSP is the largest and most extensive weight-space program
 
 - [Project page](__SITE__): interactive before-and-after examples and the full results
 - [Paper (arXiv:2611.36676)](https://arxiv.org/abs/2611.36676v1): How Much Weight Can Your LLM Bench? Benchmarking Weight-Space Programming on Open Language Models
-- [GitHub repository](https://github.com/MoreiraP12/OpenWSP) (MIT license): the practice set (tasks, answer keys and scorers), every agent's results, and the paper source
+- [GitHub repository](https://github.com/MoreiraP12/OpenWSP) (MIT license): the practice set (tasks, answer keys and scorers), and every agent's results
 
 ## Citation
 
