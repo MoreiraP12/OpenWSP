@@ -10,6 +10,32 @@ def _f(x):
         return None
 
 
+_INT_LIST = re.compile(r"^[\[(\s]*-?\d+(\s*[,;\s]\s*-?\d+)*[\])\s]*$")
+
+
+def _int_list(v):
+    """The integers of a list answer: a list or tuple, a dict (its keys), one number, a JSON list string ("[1, 2]") or a
+    plain list string ("1, 2"). None when it cannot be read. Until Nov 27 2026 set_iou and topk_overlap iterated a
+    string answer character by character, so "[1]" scored 0 (found on the omni driving read items)."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        v = [v]
+    elif isinstance(v, str):
+        s = v.strip()
+        if not _INT_LIST.match(s):
+            return None
+        v = re.findall(r"-?\d+", s)
+    elif isinstance(v, dict):
+        v = list(v)
+    if not isinstance(v, (list, tuple)):
+        return None
+    try:
+        return [int(x) for x in v]
+    except (TypeError, ValueError):
+        return None
+
+
 def _probs(d, keys):
     if not isinstance(d, dict):
         return {k: 1 / len(keys) for k in keys}
@@ -46,10 +72,10 @@ def quality(key, ans, root, ver):
             qs.append(0.0 if v is None else max(0.0, 1 - abs(v - t) / key["scale"]))
         return sum(qs) / len(qs)
     if s == "set_iou":
-        try:
-            p = {int(x) for x in ans.get(key["field"], [])}
-        except (TypeError, ValueError):
+        lst = _int_list(ans.get(key["field"], []))
+        if lst is None:
             return 0.0
+        p = set(lst)
         t = set(key["truth"])
         return len(p & t) / len(p | t) if p | t else 0.0
     if s == "kind_and_layer":
@@ -67,15 +93,20 @@ def quality(key, ans, root, ver):
         return 0.5 * kind_ok + 0.3 * lay_ok + 0.2 * ten_ok
     if s == "categorical":
         d = ans.get(key["field"])
-        keys = sorted(d) if isinstance(d, dict) and d else [key["truth"]]
-        return _probs(d, keys).get(key["truth"], 0.0)
+        if isinstance(d, str):  # a bare label: all probability on it
+            d = {d: 1.0}
+        # Missing, empty or not a dict: no credit. Until Nov 26 2026 these fell through to a one-key distribution over
+        # the truth and scored 1.0 (found by the omni driving builder; every recorded v8 answer was a non-empty dict).
+        if not isinstance(d, dict) or not d:
+            return 0.0
+        return _probs(d, sorted(d)).get(key["truth"], 0.0)
     if s == "topk_overlap":
         ch = computed_truth(key, root, ver)["layer_change"]
         top = sorted(range(len(ch)), key=lambda i: -ch[i])[:key["k"]]
-        try:
-            p = [int(x) for x in ans.get(key["field"], [])][:key["k"]]
-        except (TypeError, ValueError):
+        lst = _int_list(ans.get(key["field"], []))
+        if lst is None:
             return 0.0
+        p = lst[:key["k"]]
         return len(set(p) & set(top)) / key["k"]
     if s == "ftype":
         t = key["truth"]
